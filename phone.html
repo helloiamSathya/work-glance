@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#242625" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Work Glance">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Work Glance</title>
+<style>
+  /* The colours are the popup's own: LIGHT and DARK in Work Glance.pyw. */
+  :root {
+    color-scheme: light dark;
+    --bg: #FFFFFF; --strip: #F5F6F5; --line: #E3E5E3; --track: #DDE0DD; --text: #1B1F1C; --dim: #5F6661;
+    --green: #15803D; --amber: #B45309; --red: #C42B1C; --fill: #16A34A; --glass: #A3A3A3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #242625; --strip: #1D1F1E; --line: #3A3D3B; --track: #474B48; --text: #F3F5F3; --dim: #A9B0AB;
+      --green: #4ADE80; --amber: #FBBF24; --red: #FF8A80; --fill: #22C55E; --glass: #949494;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font: 1rem/1.4 system-ui, sans-serif; -webkit-text-size-adjust: 100%; overflow-wrap: anywhere;
+  }
+  header, main, footer > div { width: 100%; max-width: 36rem; margin: 0 auto; padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right)); }
+  header { display: flex; align-items: center; gap: .875rem; padding-top: calc(1.25rem + env(safe-area-inset-top)); padding-bottom: 1.25rem; }
+  header svg { width: 3.25rem; height: 3.25rem; flex: none; }
+  h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 1.1875rem; line-height: 1.3; font-weight: 700; margin-bottom: .75rem; }
+  h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; }
+  main { flex: 1; padding-bottom: 1.5rem; }
+  section { border-top: 1px solid var(--line); padding-top: 1.125rem; margin-bottom: 1.25rem; }
+  article { display: grid; grid-template-columns: 1.25rem 1fr; margin-bottom: 1.25rem; }
+  article > .mark { line-height: 1.35; }
+  .over { font-weight: 400; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+  .top > :last-child { flex: none; }
+  .small { font-size: .875rem; }
+  .dim { color: var(--dim); }
+  .red { color: var(--red); }
+  .green { color: var(--green); }
+  .two { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .gap { margin-top: .25rem; }
+  .progress { display: flex; align-items: center; gap: .625rem; margin: .625rem 0 .375rem; }
+  .bar { flex: 1; height: .375rem; border-radius: 1rem; background: var(--track); overflow: hidden; }
+  .bar i { display: block; height: 100%; min-width: .375rem; border-radius: inherit; background: var(--fill); }
+  .bar i.none { min-width: 0; }
+  ol { list-style: none; }
+  li { display: grid; grid-template-columns: 1.375rem 1fr; padding-block: .1875rem; color: var(--dim); }
+  li.current { color: var(--text); font-weight: 600; }
+  footer { position: sticky; bottom: 0; background: var(--strip); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  footer > div { padding-block: .75rem; }
+  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: .375rem; }
+  .limits .bar { margin-top: .3125rem; }
+  #notice { border: 1px solid var(--line); border-radius: .75rem; background: var(--strip); padding: .875rem 1rem; margin-bottom: 1.25rem; }
+  #notice h2 { font-size: 1rem; margin-bottom: .125rem; }
+  .old section, .old + footer > div { opacity: .5; }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 88 88" aria-hidden="true">
+    <circle cx="35" cy="44" r="34" fill="#FEB155"/>
+    <circle cx="64.3" cy="44" r="25.7" fill="var(--bg)"/>
+    <circle id="dot" cx="64.3" cy="44" r="22.7" fill="var(--glass)"/>
+    <text id="number" x="21" y="60" font-size="46" font-weight="700" text-anchor="middle" fill="#2B1A00"></text>
+  </svg>
+  <div role="status"><h1 id="headline">Connecting to your PC…</h1><p id="second" class="dim" hidden></p></div>
+</header>
+<main id="main">
+  <div id="notice" role="alert" hidden></div>
+  <div id="list"></div>
+</main>
+<footer id="usage" hidden><div></div></footer>
+<noscript>This page needs JavaScript.</noscript>
+<script>
+const STATE = location.pathname.replace(/\/?$/, '/state');  // whether or not the link kept its last slash
+const EVERY = 3000, get = id => document.getElementById(id);
+const MARKS = {completed: ['✓', 'green', 'Done: '], in_progress: ['●', 'green', 'Now: '], pending: ['○', '', '']};
+let shown = '', seen = 0, misses = 0, timer = 0;
+
+/** An element with a class and children. Text always goes in as text, never as HTML. */
+function el(tag, cls, ...children) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  node.append(...children.filter(child => child !== null && child !== ''));
+  return node;
+}
+const hidden = text => el('span', 'hidden', text);
+
+function bar(part, label, color) {
+  const fill = el('i', part > 0 ? '' : 'none'), node = el('div', 'bar', fill);
+  fill.style.width = 100 * Math.min(1, part) + '%';
+  if (color) fill.style.background = `var(--${color})`;
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', label);
+  return node;
+}
+
+function session(s) {
+  const over = s.state === 'finished', waits = s.state === 'waiting', body = el('div', '');
+  const mark = el('span', 'mark ' + (over ? 'dim' : waits ? 'red' : 'green'), over ? '✓' : '●');
+  mark.setAttribute('aria-hidden', 'true');
+  body.append(el('div', 'top', el('h3', over ? 'over' : '', s.title), el('span', 'small ' + (waits ? 'red' : 'dim'), s.note)));
+  if (s.folder) body.append(el('p', 'small dim', s.folder));
+  if (!over) {
+    if (waits && s.waiting_for) body.append(el('p', 'red gap', 'Needs: ' + s.waiting_for));
+    if (s.task) body.append(el('p', 'two gap', s.task));
+    if (s.steps.length) {
+      const done = s.steps.filter(step => step[1] === 'completed').length, label = `${done} of ${s.steps.length}`;
+      body.append(el('div', 'progress', bar(done / s.steps.length, label + ' steps done'), el('span', 'small dim', label)));
+      body.append(el('ol', '', ...s.steps.map(([text, status]) => {
+        const [sign, color, word] = MARKS[status] || MARKS.pending, icon = el('span', color, sign);
+        icon.setAttribute('aria-hidden', 'true');
+        return el('li', status === 'in_progress' ? 'current' : '', icon, el('span', '', hidden(word), text));
+      })));
+    }
+    for (const line of [s.now && 'Now: ' + s.now, ...s.jobs.map(job => 'In background: ' + job)])
+      if (line) body.append(el('p', 'small dim two gap', line));
+  }
+  return el('article', '', mark, body);
+}
+
+function limit(name, percent) {
+  const known = percent !== null, label = known ? Math.round(percent) + '%' : 'no reading';
+  const node = el('div', 'small', el('div', 'top', el('span', 'dim', name), el('span', '', label)));
+  if (known) node.append(bar(percent / 100, `${name}: ${label} used`, percent >= 90 ? 'red' : percent >= 70 ? 'amber' : 'fill'));
+  return node;
+}
+
+function headline(first, second, number, color) {
+  get('headline').textContent = first;
+  get('second').textContent = second;
+  get('second').hidden = !second;
+  get('number').textContent = number ? Math.min(number, 9) : '';
+  get('dot').setAttribute('fill', color);
+  document.title = number ? first + ' · Work Glance' : 'Work Glance';
+}
+
+function draw(d) {
+  if (d.waiting) headline(`${d.waiting} waiting for you`, d.running ? `${d.running} running` : '', d.waiting, '#DC2626');
+  else if (d.running) headline(`${d.running} running`, '', d.running, '#16A34A');
+  else headline('Nothing is running', '', 0, 'var(--glass)');
+  get('list').replaceChildren(
+    ...d.projects.map(p => el('section', '', el('h2', '', p.name), ...p.sessions.map(session))),
+    ...(d.idle ? [el('p', 'small dim', `${d.idle} idle session${d.idle === 1 ? '' : 's'}`)] : []));
+  const u = d.usage;
+  get('usage').hidden = false;
+  get('usage').firstElementChild.replaceChildren(...(u
+    ? [el('div', 'limits', limit('5-hour limit', u.five_hour), limit('Weekly limit', u.weekly)), el('p', 'small dim', `Used so far, read ${u.read} ago`)]
+    : [el('p', 'small dim', 'No usage reading. It comes from the Claude desktop app.')]));
+}
+
+function notice(title, text) {
+  const node = get('notice');
+  if (title && node.dataset.title !== title + text) node.replaceChildren(el('h2', '', title), el('p', 'dim', text));
+  node.dataset.title = title + text;
+  node.hidden = !title;
+  get('main').classList.toggle('old', !!title);
+}
+
+function ago(ms) {
+  const minutes = Math.floor(ms / 60000);
+  return minutes < 1 ? 'less than a minute ago' : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`;
+}
+
+async function look() {
+  clearTimeout(timer);
+  let status = 0, text = '';
+  try {
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 6000);
+    const reply = await fetch(STATE, {cache: 'no-store', signal: stop.signal});
+    text = await reply.text();
+    status = reply.status;
+    clearTimeout(late);
+  } catch {}
+  if (status === 200) {
+    seen = Date.now(); misses = 0;
+    notice('', '');
+    if (text !== shown) draw(JSON.parse(shown = text));
+  } else if (status === 503) {
+    headline('Reading your sessions…', '', 0, 'var(--glass)');
+    shown = '';
+  } else if (status === 404) {
+    headline('This phone is not connected', '', 0, 'var(--glass)');
+    get('list').replaceChildren();
+    get('usage').hidden = true;
+    shown = '';
+    notice('The code has changed', 'On your PC, open Work Glance, choose Connect phone and scan the new code.');
+  } else if (++misses > 1 || !seen) {
+    headline('Can’t reach your PC', seen ? 'Last seen ' + ago(Date.now() - seen) : '', 0, 'var(--glass)');
+    shown = '';
+    notice('Trying again…', 'The PC may be asleep, Work Glance may be closed, or this phone may be on another network.');
+  }
+  if (!document.hidden) timer = setTimeout(look, EVERY);
+}
+document.addEventListener('visibilitychange', () => document.hidden ? clearTimeout(timer) : look());
+look();
+</script>
+</body>
+</html>

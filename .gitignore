@@ -1,0 +1,12 @@
+__pycache__/
+build/
+dist/
+*.lnk
+# May be a link to another project's folder, so no trailing slash
+node_modules
+# Made by the scripts in video/, or too big for the repository
+video/draft/
+video/stills/
+video/public/*.wav
+video/out/*
+!video/out/*(small).mp4
