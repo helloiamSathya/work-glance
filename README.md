@@ -38,3 +38,7 @@ This writes `dist/Work Glance Setup.exe`. The file is not signed, so Windows may
 ## Product film
 
 The film is made in code with Remotion. The finished videos are in `video/out`, and [video/LAUNCH-FILM.md](video/LAUNCH-FILM.md) explains how it is made.
+
+## License
+
+The code is under the [MIT license](LICENSE). The license does not cover the logo or the finished videos.
